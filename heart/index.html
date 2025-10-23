@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thread Art Heart Animation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .container {
+            position: relative;
+            width: 600px;
+            height: 600px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .nav-bar {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            margin-right: 3rem;
+            z-index: 100;
+            background: rgba(179, 0, 71, 0.1);
+            padding: 10px 20px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(179, 0, 71, 0.3);
+        }
+
+        .nav-bar h3 {
+            color: #ff2a6d;
+            font-size: 12px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 30px;
+            display: flex;
+            gap: 15px;
+            z-index: 10;
+        }
+
+        button {
+            background: linear-gradient(to bottom, #b30047, #800033);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(179, 0, 71, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(179, 0, 71, 0.5);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        .heart-outline {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 300px;
+            height: 300px;
+            opacity: 0.1;
+            z-index: 1;
+        }
+
+        .heart-outline::before,
+        .heart-outline::after {
+            content: '';
+            position: absolute;
+            width: 150px;
+            height: 240px;
+            border: 1px dashed rgba(179, 0, 71, 0.3);
+            border-radius: 150px 150px 0 0;
+        }
+
+        .heart-outline::before {
+            left: 150px;
+            transform: rotate(-45deg);
+            transform-origin: 0 100%;
+        }
+
+        .heart-outline::after {
+            left: 0;
+            transform: rotate(45deg);
+            transform-origin: 100% 100%;
+        }
+    </style>
+</head>
+<body>
+     <div class="nav-bar">
+            <h3>Developed by Noor Arshad 💻❤️</h3>
+        </div>
+    <div class="container">
+       
+        <canvas id="canvas"></canvas>
+        <div class="heart-outline"></div>
+        <div class="controls">
+            <button id="startBtn">Start Animation</button>
+            <button id="resetBtn">Reset</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            const startBtn = document.getElementById('startBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            
+            // Set canvas dimensions
+            canvas.width = 600;
+            canvas.height = 600;
+            
+            // Heart parameters
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const heartSize = 200;
+            const numPoints = 80; // Number of points around the heart
+            const points = [];
+            let animationId;
+            let currentLine = 0;
+            let isAnimating = false;
+            let progress = 0;
+            
+            // Generate heart points
+            function generateHeartPoints() {
+                points.length = 0;
+                for (let i = 0; i < numPoints; i++) {
+                    const t = (i / numPoints) * 2 * Math.PI;
+                    // Heart parametric equations
+                    const x = 16 * Math.pow(Math.sin(t), 3);
+                    const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+                    
+                    // Scale and position the heart
+                    points.push({
+                        x: centerX + x * heartSize / 16,
+                        y: centerY - y * heartSize / 16
+                    });
+                }
+            }
+            
+            // Draw a single line between two points
+            function drawLine(index1, index2, progress) {
+                const p1 = points[index1 % numPoints];
+                const p2 = points[index2 % numPoints];
+                
+                // Calculate intermediate point based on progress
+                const currentX = p1.x + (p2.x - p1.x) * progress;
+                const currentY = p1.y + (p2.y - p1.y) * progress;
+                
+                // Draw the line
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(currentX, currentY);
+                
+                // Create gradient for the line
+                const gradient = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+                gradient.addColorStop(0, '#ff2a6d');
+                gradient.addColorStop(0.5, '#d10047');
+                gradient.addColorStop(1, '#a00038');
+                
+                ctx.strokeStyle = gradient;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            }
+            
+            // Draw the entire heart with thread art effect
+            function drawHeart() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw all completed lines
+                for (let i = 0; i < currentLine; i++) {
+                    const index1 = i;
+                    const index2 = (i * 2) % numPoints;
+                    drawLine(index1, index2, 1);
+                }
+                
+                // Draw the current animating line
+                if (currentLine < numPoints) {
+                    const index1 = currentLine;
+                    const index2 = (currentLine * 2) % numPoints;
+                    drawLine(index1, index2, progress);
+                }
+            }
+            
+            // Animation function
+            function animate() {
+                if (!isAnimating) return;
+                
+                progress += 0.09;
+                
+                if (progress >= 1) {
+                    progress = 0;
+                    currentLine++;
+                    
+                    if (currentLine >= numPoints) {
+                        // Animation complete
+                        isAnimating = false;
+                        drawHeart();
+                        return;
+                    }
+                }
+                
+                drawHeart();
+                animationId = requestAnimationFrame(animate);
+            }
+            
+            // Start animation
+            function startAnimation() {
+                if (isAnimating) return;
+                
+                isAnimating = true;
+                progress = 0;
+                currentLine = 0;
+                generateHeartPoints();
+                animate();
+            }
+            
+            // Reset animation
+            function resetAnimation() {
+                isAnimating = false;
+                if (animationId) {
+                    cancelAnimationFrame(animationId);
+                }
+                progress = 0;
+                currentLine = 0;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                generateHeartPoints();
+            }
+            
+            // Event listeners
+            startBtn.addEventListener('click', startAnimation);
+            resetBtn.addEventListener('click', resetAnimation);
+            
+            // Initialize
+            generateHeartPoints();
+            
+            // Auto-start after a short delay
+            setTimeout(() => {
+                startAnimation();
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
